@@ -1,4 +1,4 @@
-import express from "express";
+import express, { ErrorRequestHandler } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import fs from "fs";
@@ -6,6 +6,7 @@ import path from "path";
 import crypto from "crypto";
 import multer from "multer";
 import { env } from "./config/env";
+import { catalogChanged, listWithCache } from "./services/catalogCache";
 
 dotenv.config();
 
@@ -45,6 +46,13 @@ const uploadProdutoImage = multer({
 });
 
 // Middlewares
+app.use((req, res, next) => {
+  const started = Date.now();
+  res.on("finish", () => {
+    console.info(`[http] ${req.method} ${req.path} status=${res.statusCode} duracao_ms=${Date.now() - started}`);
+  });
+  next();
+});
 app.use(cors({ origin: env.corsOrigins }));
 app.use(express.json({ limit: "15mb" }));
 app.use("/uploads", express.static(uploadsRoot));
@@ -317,11 +325,12 @@ app.get("/api/categorias/:id", (req: any, res: any) => {
   return res.json(cat);
 });
 
-app.put("/api/categorias/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), (req: any, res: any) => {
+app.put("/api/categorias/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), async (req: any, res: any) => {
   const cat = categories.find((c: any) => c.id.toString() === req.params.id);
   if (!cat) return res.status(404).json({ error: "Categoria não encontrada" });
   cat.nome = req.body.nome || cat.nome;
   cat.descricao = req.body.descricao ?? cat.descricao;
+  await catalogChanged({ tipo: "categoria_alterada", id: String(cat.id) });
   return res.json(cat);
 });
 
@@ -333,17 +342,19 @@ app.delete("/api/categorias/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]
 });
 
 // Produtos endpoints
-app.get("/api/produtos", requireAuth, (req: any, res: any) => {
+app.get("/api/produtos", requireAuth, async (req: any, res: any) => {
   const busca = String(req.query.busca || "").trim().toLowerCase();
   if (!busca) {
-    return res.json(products);
+    const result = await listWithCache(() => products);
+    res.set("X-Cache", result.cache);
+    return res.json(result.data);
   }
 
   const filtered = products.filter((p: any) => String(p.nome || "").toLowerCase().includes(busca));
   return res.json(filtered);
 });
 
-app.post("/api/produtos", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), (req: any, res: any) => {
+app.post("/api/produtos", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), async (req: any, res: any) => {
   const { nome, preco, custo, quantidade, categoriaId, descricao, imagemUrl } = req.body;
   if (!nome || !preco) return res.status(400).json({ error: "Nome e preço obrigatórios" });
 
@@ -360,6 +371,7 @@ app.post("/api/produtos", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), (req:
     categoria: categoria || null,
   };
   products.push(produto);
+  await catalogChanged({ tipo: "criado", id: String(produto.id) });
   return res.status(201).json(produto);
 });
 
@@ -369,7 +381,7 @@ app.get("/api/produtos/:id", requireAuth, (req: any, res: any) => {
   return res.json(prod);
 });
 
-app.put("/api/produtos/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), (req: any, res: any) => {
+app.put("/api/produtos/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), async (req: any, res: any) => {
   const prod = products.find((p: any) => p.id.toString() === req.params.id);
   if (!prod) return res.status(404).json({ error: "Produto não encontrado" });
   prod.nome = req.body.nome || prod.nome;
@@ -384,13 +396,15 @@ app.put("/api/produtos/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), (r
     prod.categoria = categoria || null;
   }
 
+  await catalogChanged({ tipo: "atualizado", id: String(prod.id) });
   return res.json(prod);
 });
 
-app.delete("/api/produtos/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), (req: any, res: any) => {
+app.delete("/api/produtos/:id", requireAuth, requireRoles(["ADMIN", "ESTOQUE"]), async (req: any, res: any) => {
   const idx = products.findIndex((p: any) => p.id.toString() === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Produto não encontrado" });
   products.splice(idx, 1);
+  await catalogChanged({ tipo: "excluido", id: String(req.params.id) });
   return res.json({ message: "Deletado" });
 });
 
@@ -405,7 +419,7 @@ app.get("/api/pedidos", requireAuth, (req: any, res: any) => {
   return res.json(ownOrders);
 });
 
-app.post("/api/pedidos", requireAuth, requireRoles(["ADMIN", "VENDEDOR"]), (req: any, res: any) => {
+app.post("/api/pedidos", requireAuth, requireRoles(["ADMIN", "VENDEDOR"]), async (req: any, res: any) => {
   const user = req.authUser;
   const clienteId = req.body.clienteId ?? null;
   const rawItems = req.body.itens ?? req.body.items;
@@ -467,6 +481,7 @@ app.post("/api/pedidos", requireAuth, requireRoles(["ADMIN", "VENDEDOR"]), (req:
     createdAt: new Date().toISOString(),
   };
   orders.push(order);
+  await catalogChanged({ tipo: "estoque_alterado", id: String(order.id) });
   return res.status(201).json(order);
 });
 
@@ -637,5 +652,13 @@ app.get("/health", (req, res) => {
 app.use((req: any, res: any) => {
   return res.status(404).json({ success: false, error: "Rota não encontrada" });
 });
+
+const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
+  console.error("[http] Erro ao processar requisição", error);
+  const status = typeof error.status === "number" && error.status >= 400 && error.status < 500
+    ? error.status : 500;
+  res.status(status).json({ success: false, error: status === 500 ? "Erro interno" : "Requisição inválida" });
+};
+app.use(handleError);
 
 export default app;

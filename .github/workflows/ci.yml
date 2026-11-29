@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      JWT_SECRET: local-test-secret
+      DATABASE_URL: postgresql://test:test@localhost:5432/test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar backend
+        working-directory: backend
+        run: npm ci
+      - name: Testar e compilar backend
+        working-directory: backend
+        run: |
+          npm test
+          npm run build
+      - name: Instalar frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Compilar frontend
+        working-directory: frontend
+        run: npm run build
+
+  deploy-manual:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Etapa de deploy a configurar
+        run: echo "Esqueleto apenas - configure ambiente, credenciais e comando de deploy."

@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info:
+  title: Lili&Gu API
+  version: 0.8.0
+  description: >
+    Contrato dos principais endpoints da demonstração. Os dados estão em memória
+    e a autenticação é simulada; não usar em produção.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Saúde
+  - name: Autenticação
+  - name: Categorias
+  - name: Produtos
+  - name: Pedidos
+paths:
+  /health:
+    get:
+      tags: [Saúde]
+      summary: Verifica o processo HTTP
+      responses:
+        '200':
+          description: Processo disponível
+  /api/auth/signup:
+    post:
+      tags: [Autenticação]
+      summary: Cadastra usuário em memória
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome, email, senha]
+              properties:
+                nome: {type: string}
+                email: {type: string, format: email}
+                senha: {type: string}
+      responses:
+        '201': {description: Usuário criado}
+        '400': {description: Campos obrigatórios ausentes}
+        '409': {description: E-mail já cadastrado}
+  /api/auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Retorna token simulado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, senha]
+              properties:
+                email: {type: string}
+                senha: {type: string}
+      responses:
+        '200': {description: Token retornado em data.token}
+        '401': {description: Credenciais inválidas}
+  /api/categorias:
+    get:
+      tags: [Categorias]
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Lista de categorias}
+        '401': {description: Token ausente ou inválido}
+    post:
+      tags: [Categorias]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome]
+              properties:
+                nome: {type: string}
+                descricao: {type: string}
+      responses:
+        '201': {description: Categoria criada}
+        '403': {description: Perfil sem permissão}
+  /api/produtos:
+    get:
+      tags: [Produtos]
+      summary: Lista produtos; consulta sem filtro usa cache-aside
+      security: [{bearerAuth: []}]
+      parameters:
+        - in: query
+          name: busca
+          schema: {type: string}
+          description: Filtro por nome; consultas filtradas não usam cache
+      responses:
+        '200':
+          description: Lista de produtos
+          headers:
+            X-Cache:
+              description: HIT, MISS ou BYPASS em consultas sem filtro
+              schema: {type: string}
+        '401': {description: Token ausente ou inválido}
+    post:
+      tags: [Produtos]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoEntrada'
+      responses:
+        '201': {description: Produto criado e cache invalidado}
+        '400': {description: Nome ou preço ausente}
+        '403': {description: Perfil sem permissão}
+  /api/produtos/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: string}
+    get:
+      tags: [Produtos]
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Produto encontrado}
+        '404': {description: Produto não encontrado}
+    put:
+      tags: [Produtos]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoEntrada'
+      responses:
+        '200': {description: Produto atualizado e cache invalidado}
+        '403': {description: Perfil sem permissão}
+        '404': {description: Produto não encontrado}
+    delete:
+      tags: [Produtos]
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Produto excluído e cache invalidado}
+        '403': {description: Perfil sem permissão}
+        '404': {description: Produto não encontrado}
+  /api/pedidos:
+    get:
+      tags: [Pedidos]
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Lista de pedidos conforme perfil}
+    post:
+      tags: [Pedidos]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  items:
+                    type: object
+                    required: [produtoId, quantidade]
+                    properties:
+                      produtoId: {type: string}
+                      quantidade: {type: integer, minimum: 1}
+      responses:
+        '201': {description: Pedido criado, estoque alterado e cache invalidado}
+        '400': {description: Itens inválidos ou estoque insuficiente}
+        '403': {description: Perfil sem permissão}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token simulado emitido pelo login atual; não é JWT.
+  schemas:
+    ProdutoEntrada:
+      type: object
+      properties:
+        nome: {type: string}
+        preco: {type: number}
+        quantidade: {type: integer}
+        categoriaId: {type: string}
+        descricao: {type: string}

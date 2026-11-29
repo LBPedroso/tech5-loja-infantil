@@ -1,16 +1,16 @@
-FROM node:18-bullseye-slim
-
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
-
-# Copiar package.json
 COPY package*.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build
 
-# Instalar apenas dependências de produção
-RUN npm ci --production
-
-# Copiar código compilado
-COPY dist ./dist
-
+FROM node:22-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
 EXPOSE 3001
-
 CMD ["npm", "start"]

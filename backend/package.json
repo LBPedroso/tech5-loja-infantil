@@ -14,7 +14,7 @@
     "prisma:deploy": "npm run prisma:migrate:deploy",
     "prisma:seed": "echo \"No Prisma seed configured\"",
     "test:e2e": "playwright test",
-    "test": "vitest run src/__tests__/validations.test.ts src/__tests__/routes.integration.test.ts",
+    "test": "vitest run src/__tests__",
     "test:watch": "vitest src/__tests__/**/*.test.ts"
   },
   "keywords": [],
@@ -32,6 +32,7 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.3.0",
     "prisma": "^6.16.2",
+    "redis": "^4.7.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

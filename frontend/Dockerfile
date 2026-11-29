@@ -1,30 +1,13 @@
-FROM node:18-alpine as builder
-
+FROM node:22-alpine AS build
 WORKDIR /app
-
-# Copiar package.json
 COPY package*.json ./
-
-# Instalar dependências
 RUN npm ci
-
-# Copiar código
 COPY . .
-
-# Build
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
-# ========== Stage 2: Runtime ==========
-FROM node:18-alpine
-
-WORKDIR /app
-
-# Instalar serve para servir build estático
-RUN npm install -g serve
-
-# Copiar build do estágio anterior
-COPY --from=builder /app/dist ./dist
-
-EXPOSE 5173
-
-CMD ["serve", "-s", "dist", "-l", "5173"]
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
