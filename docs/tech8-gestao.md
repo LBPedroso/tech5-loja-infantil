@@ -6,7 +6,7 @@ Classificação proposta: **complexo**. O domínio da loja é conhecido, mas a i
 
 ## Quadro Jira — em andamento
 
-O quadro **Lili&Gu - Tech Forge 8** foi criado, com tarefas atribuídas e estados de progresso. A [captura do quadro](evidencias/jira-quadro.png) registra um momento do trabalho. Continuar cadastrando e atualizando histórias e tarefas conforme o trabalho efetivamente realizado, incluindo a versão de entrega; disponibilizar evidências ou link acessível ao avaliador. Não preencher datas, nomes de equipe ou status que não correspondam à realidade.
+O quadro **Lili&Gu - Tech Forge 8** foi criado, com tarefas atribuídas e estados de progresso. A [captura do quadro](evidencias/jira-quadro.png) registra um momento do trabalho, e a [captura da versão](evidencias/jira-versao.png) mostra a versão `v8.0.0` no Jira. Continuar cadastrando e atualizando histórias e tarefas conforme o trabalho efetivamente realizado; disponibilizar evidências ou link acessível ao avaliador. Não preencher datas, nomes de equipe ou status que não correspondam à realidade.
 
 ## Product backlog priorizado
 
@@ -23,4 +23,4 @@ O quadro **Lili&Gu - Tech Forge 8** foi criado, com tarefas atribuídas e estado
 
 ## Versões
 
-Padrão proposto SemVer `MAJOR.MINOR.PATCH`: `0.8.0` para um incremento Tech 8 após testes e aceite; `0.8.1` para correções compatíveis. Uma versão só existe quando a tag/release for criada de fato; nenhuma tag foi criada por este documento.
+Padrão SemVer `MAJOR.MINOR.PATCH`: `v8.0.0` é a versão escolhida para a entrega do módulo 8; `v8.0.1` pode identificar uma correção compatível posterior. A versão foi cadastrada no Jira; a tag e a release do GitHub precisam ser publicadas separadamente.
